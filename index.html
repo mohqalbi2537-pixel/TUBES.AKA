@@ -1,0 +1,245 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Perbandingan Urutan Mata Kuliah Mahasiswa (LCS)</title>
+  <link rel="stylesheet" href="style.css" />
+  <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+</head>
+<body>
+  <div class="card">
+    <h2>Perbandingan Kemiripan Urutan Mata Kuliah Dua Mahasiswa (LCS)</h2>
+    <p>Pilih dua mahasiswa dari <strong>StudentsPerformance.csv</strong> untuk dibandingkan, lalu uji ukuran masukan N.</p>
+    <div class="controls">
+      <div>
+        <label for="siswaASelect">Mahasiswa 1 (A)</label>
+        <select id="siswaASelect"></select>
+      </div>
+
+      <div>
+        <label for="siswaBSelect">Mahasiswa 2 (B)</label>
+        <select id="siswaBSelect"></select>
+      </div>
+
+      <div>
+        <label for="modeSelect">Mode Algoritma</label>
+        <select id="modeSelect">
+          <option value="keduanya">Keduanya (Iteratif & Rekursif)</option>
+          <option value="iteratif">Iteratif</option>
+          <option value="rekursif">Rekursif</option>
+        </select>
+      </div>
+
+      <div>
+        <label for="inputN">Ukuran Masukan (N)</label>
+        <input type="number" id="inputN" value="10" min="0" max="10000" />
+      </div>
+    </div>
+
+    <div id="warningRekursif" class="warning-box">
+      Peringatan: awas N di atas 15 akan melewati algoritma rekursif karena waktu eksekusinya sangat lama.
+    </div>
+
+    <div class="actions">
+      <button type="button" onclick="jalankanTunggal()">Bandingkan Ukuran N</button>
+    </div>
+  </div>
+
+  <div class="card">
+    <h3>Cuplikan Urutan Mata Kuliah yang Dibandingkan</h3>
+    <div id="ringkasanUrutan" class="info-box">Belum ada data yang diuji.</div>
+  </div>
+
+  <div class="card">
+    <h3>Tabel Hasil LCS & Running Time</h3>
+    <table>
+      <thead>
+        <tr>
+          <th>Ukuran N</th>
+          <th>Panjang LCS</th>
+          <th>Kemiripan (%)</th>
+          <th>Iteratif (ms)</th>
+          <th>Rekursif (ms)</th>
+          <th>Keterangan</th>
+        </tr>
+      </thead>
+      <tbody id="tabelBody"></tbody>
+    </table>
+  </div>
+
+  <div class="card">
+    <h3>Grafik Perbandingan Running Time</h3>
+    <canvas id="grafikChart" height="110"></canvas>
+  </div>
+
+  <script>
+    let chartInstance = null;
+
+    function cekPeringatan() {
+      const n = Number(document.getElementById("inputN").value);
+      const mode = document.getElementById("modeSelect").value;
+      const kotakWarning = document.getElementById("warningRekursif");
+
+      if (n > 15 && (mode === "rekursif" || mode === "keduanya")) {
+        kotakWarning.style.display = "block";
+      } else {
+        kotakWarning.style.display = "none";
+      }
+    }
+
+    function muatDaftarSiswa() {
+      fetch("/api/siswa")
+        .then(function(res) { return res.json(); })
+        .then(function(daftar) {
+          const selectA = document.getElementById("siswaASelect");
+          const selectB = document.getElementById("siswaBSelect");
+          selectA.innerHTML = "";
+          selectB.innerHTML = "";
+
+          for (let i = 0; i < daftar.length; i++) {
+            const optA = document.createElement("option");
+            optA.value = daftar[i].nomor_baris;
+            optA.textContent = daftar[i].label;
+            selectA.appendChild(optA);
+
+            const optB = document.createElement("option");
+            optB.value = daftar[i].nomor_baris;
+            optB.textContent = daftar[i].label;
+            selectB.appendChild(optB);
+          }
+
+          if (daftar.length >= 2) {
+            selectA.value = daftar[0].nomor_baris;
+            selectB.value = daftar[1].nomor_baris;
+          }
+        });
+    }
+
+    function renderHasil(data, modeAktif) {
+      const tbody = document.getElementById("tabelBody");
+      const ringkasan = document.getElementById("ringkasanUrutan");
+      tbody.innerHTML = "";
+
+      if (!data || data.length === 0) {
+        ringkasan.textContent = "Data tidak ditemukan.";
+        return;
+      }
+
+      const pertama = data[0];
+      ringkasan.innerHTML =
+        "<strong>" + pertama.siswa_a + "</strong>: [" + pertama.contoh_a.join(", ") + " ...]<br>" +
+        "<strong>" + pertama.siswa_b + "</strong>: [" + pertama.contoh_b.join(", ") + " ...]";
+
+      const labels = [];
+      const iterData = [];
+      const rekData = [];
+
+      if (data.length === 1) {
+        labels.push(0);
+        iterData.push(modeAktif === "rekursif" ? null : 0);
+        rekData.push(modeAktif === "iteratif" ? null : 0);
+      }
+
+      const iterAktif = modeAktif === "iteratif" || modeAktif === "keduanya";
+      const rekAktif = modeAktif === "rekursif" || modeAktif === "keduanya";
+
+      for (let i = 0; i < data.length; i++) {
+        const item = data[i];
+        const tr = document.createElement("tr");
+
+        const rekLewatTotal = item.rekursif_lewat && modeAktif === "rekursif";
+        const iterTeks = !iterAktif ? "-" : item.waktu_iter_ms.toFixed(6);
+        const rekTeks = (!rekAktif || item.rekursif_lewat) ? "-" : item.waktu_rek_ms.toFixed(6);
+        const lcsTeks = rekLewatTotal ? "-" : item.panjang_lcs;
+        const miripTeks = rekLewatTotal ? "-" : item.kemiripan_pers.toFixed(2) + "%";
+
+        let ketTeks = "Selesai";
+        if (rekLewatTotal) {
+          ketTeks = "Rekursif dilewati (N > batas aman)";
+        } else if (item.rekursif_lewat && modeAktif === "keduanya") {
+          ketTeks = "Iteratif selesai; rekursif dilewati (N > 15)";
+        }
+
+        tr.innerHTML =
+          "<td>" + item.ukuran_n + "</td>" +
+          "<td>" + lcsTeks + "</td>" +
+          "<td>" + miripTeks + "</td>" +
+          "<td>" + iterTeks + "</td>" +
+          "<td>" + rekTeks + "</td>" +
+          "<td>" + ketTeks + "</td>";
+        tbody.appendChild(tr);
+
+        labels.push(item.ukuran_n);
+        iterData.push(iterAktif ? item.waktu_iter_ms : null);
+        rekData.push((rekAktif && !item.rekursif_lewat) ? item.waktu_rek_ms : null);
+      }
+
+      const ctx = document.getElementById("grafikChart").getContext("2d");
+      if (chartInstance) {
+        chartInstance.destroy();
+      }
+
+      chartInstance = new Chart(ctx, {
+        type: "line",
+        data: {
+          labels: labels,
+          datasets: [
+            {
+              label: "Iteratif (ms)",
+              data: iterData,
+              borderColor: "#1f5eff",
+              backgroundColor: "#1f5eff",
+              borderWidth: 2.5,
+              pointRadius: 4,
+              spanGaps: true,
+              tension: 0.2
+            },
+            {
+              label: "Rekursif (ms)",
+              data: rekData,
+              borderColor: "#dc2626",
+              backgroundColor: "#dc2626",
+              borderWidth: 2.5,
+              pointRadius: 4,
+              spanGaps: true,
+              tension: 0.2
+            }
+          ]
+        },
+        options: {
+          responsive: true,
+          scales: {
+            x: { title: { display: true, text: "Ukuran Masukan (N)" } },
+            y: {
+              beginAtZero: true,
+              title: { display: true, text: "Running Time (ms)" }
+            }
+          }
+        }
+      });
+    }
+
+    function jalankanTunggal() {
+      const siswaA = document.getElementById("siswaASelect").value;
+      const siswaB = document.getElementById("siswaBSelect").value;
+      const n = document.getElementById("inputN").value;
+      const mode = document.getElementById("modeSelect").value;
+
+      const url = "/api/benchmark?siswa_a=" + encodeURIComponent(siswaA) +
+        "&siswa_b=" + encodeURIComponent(siswaB) +
+        "&n=" + encodeURIComponent(n) +
+        "&mode=" + encodeURIComponent(mode);
+
+      fetch(url)
+        .then(function(res) { return res.json(); })
+        .then(function(data) { renderHasil(data, mode); });
+    }
+
+    document.getElementById("inputN").addEventListener("input", cekPeringatan);
+    document.getElementById("modeSelect").addEventListener("change", cekPeringatan);
+    cekPeringatan();
+    muatDaftarSiswa();
+  </script>
+</body>
+</html>
