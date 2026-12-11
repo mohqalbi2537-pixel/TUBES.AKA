@@ -33,7 +33,7 @@
 
       <div>
         <label for="inputN">Ukuran Masukan (N)</label>
-        <input type="number" id="inputN" value="10" min="0" max="10000" />
+        <input type="number" id="inputN" value="3" min="1" max="10000" />
       </div>
     </div>
 
@@ -41,8 +41,9 @@
       Peringatan: awas N di atas 15 akan melewati algoritma rekursif karena waktu eksekusinya sangat lama.
     </div>
 
-    <div class="actions">
+    <div class="actions" style="display: flex; flex-wrap: wrap; gap: 8px; align-items: center;">
       <button type="button" onclick="jalankanTunggal()">Bandingkan Ukuran N</button>
+      <button type="button" onclick="resetTampilan()" style="background: #64748b;">Reset</button>
     </div>
   </div>
 
@@ -109,11 +110,40 @@
             selectB.appendChild(optB);
           }
 
-          if (daftar.length >= 2) {
+          if (daftar.length >= 4) {
+            selectA.value = daftar[0].nomor_baris;
+            selectB.value = daftar[3].nomor_baris;
+          } else if (daftar.length >= 2) {
             selectA.value = daftar[0].nomor_baris;
             selectB.value = daftar[1].nomor_baris;
           }
         });
+    }
+
+    function resetTampilan() {
+      document.getElementById("tabelBody").innerHTML = "";
+      document.getElementById("ringkasanUrutan").textContent = "Belum ada data yang diuji.";
+      if (chartInstance) {
+        chartInstance.destroy();
+        chartInstance = null;
+      }
+    }
+
+    function buatDeretUkuran(maxN) {
+      if (maxN <= 1) return "1";
+      const titik = [];
+      if (maxN <= 15) {
+        for (let i = 1; i <= maxN; i++) {
+          titik.push(i);
+        }
+      } else {
+        const awal = [1, 3, 5, 7, 9, 12, 15];
+        for (let i = 0; i < awal.length; i++) titik.push(awal[i]);
+        const langkah = Math.ceil((maxN - 15) / 5);
+        for (let v = 15 + langkah; v < maxN; v += langkah) titik.push(v);
+        titik.push(maxN);
+      }
+      return titik.join(",");
     }
 
     function renderHasil(data, modeAktif) {
@@ -223,12 +253,13 @@
     function jalankanTunggal() {
       const siswaA = document.getElementById("siswaASelect").value;
       const siswaB = document.getElementById("siswaBSelect").value;
-      const n = document.getElementById("inputN").value;
+      const n = Number(document.getElementById("inputN").value);
       const mode = document.getElementById("modeSelect").value;
+      const daftarSizes = buatDeretUkuran(n);
 
       const url = "/api/benchmark?siswa_a=" + encodeURIComponent(siswaA) +
         "&siswa_b=" + encodeURIComponent(siswaB) +
-        "&n=" + encodeURIComponent(n) +
+        "&sizes=" + encodeURIComponent(daftarSizes) +
         "&mode=" + encodeURIComponent(mode);
 
       fetch(url)

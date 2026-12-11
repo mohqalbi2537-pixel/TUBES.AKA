@@ -206,10 +206,12 @@ func hitungSatuUkuran(siswaA int, siswaB int, n int, mode string) (HasilBenchmar
 
 	if mode == "iteratif" || mode == "keduanya" {
 		ulang := 1
-		if n <= 50 {
-			ulang = 1000
+		if n <= 5 {
+			ulang = 100000
+		} else if n <= 15 {
+			ulang = 50000
 		} else if n <= 200 {
-			ulang = 100
+			ulang = 1000
 		}
 		mulaiIter := time.Now()
 		for k := 0; k < ulang; k++ {
@@ -221,8 +223,12 @@ func hitungSatuUkuran(siswaA int, siswaB int, n int, mode string) (HasilBenchmar
 	if mode == "rekursif" || mode == "keduanya" {
 		if n <= batasAmanRekursif {
 			ulangRek := 1
-			if n <= 8 {
-				ulangRek = 500
+			if n <= 4 {
+				ulangRek = 100000
+			} else if n <= 8 {
+				ulangRek = 50000
+			} else if n <= 11 {
+				ulangRek = 1000
 			}
 			var hasilRek int
 			mulaiRek := time.Now()
