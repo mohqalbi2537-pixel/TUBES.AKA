@@ -156,10 +156,11 @@
         return;
       }
 
-      const pertama = data[0];
+      const terakhir = data[data.length - 1];
+      const akhiran = terakhir.ukuran_n > terakhir.contoh_a.length ? " ..." : "";
       ringkasan.innerHTML =
-        "<strong>" + pertama.siswa_a + "</strong>: [" + pertama.contoh_a.join(", ") + " ...]<br>" +
-        "<strong>" + pertama.siswa_b + "</strong>: [" + pertama.contoh_b.join(", ") + " ...]";
+        "<strong>" + terakhir.siswa_a + "</strong>: [" + terakhir.contoh_a.join(", ") + akhiran + "]<br>" +
+        "<strong>" + terakhir.siswa_b + "</strong>: [" + terakhir.contoh_b.join(", ") + akhiran + "]";
 
       const labels = [];
       const iterData = [];
